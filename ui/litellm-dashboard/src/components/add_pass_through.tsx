@@ -76,11 +76,6 @@ const AddPassThroughEndpoint: React.FC<AddFallbacksProps> = ({
     console.log("addPassThrough called with:", formValues);
     setIsLoading(true);
     try {
-      // Remove auth field if not premium user
-      if (!premiumUser && 'auth' in formValues) {
-        delete formValues.auth;
-      }
-      
       // Add guardrails to formValues (only if not empty)
       if (guardrails && Object.keys(guardrails).length > 0) {
         formValues.guardrails = guardrails;

@@ -1,0 +1,332 @@
+// =============================================================================
+// LiteLLM Custom Enterprise - Database Schema Extensions
+// =============================================================================
+// This schema defines enterprise-specific tables that extend the core LiteLLM
+// proxy database schema. These tables support multi-tenant enterprise features
+// including organization settings, AD group mappings, rate limiting, secret
+// management, and enhanced audit logging.
+//
+// Requirements: 21.1, 21.2, 21.3
+// =============================================================================
+
+datasource client {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-py"
+}
+
+// =============================================================================
+// Enterprise Organization Settings
+// =============================================================================
+// Stores per-organization configuration for enterprise features including
+// Microsoft Entra ID SSO settings, AD group mappings, secret manager
+// configuration, and rate limit settings.
+//
+// This model extends the core LiteLLM_OrganizationTable with enterprise-specific
+// settings that are not part of the open-source schema.
+//
+// Requirements: 21.1 - Define tables for enterprise-specific data
+// =============================================================================
+model LiteLLM_EnterpriseOrgSettings {
+  // Primary key - UUID for unique identification
+  id                    String   @id @default(uuid())
+  
+  // Foreign key reference to LiteLLM_OrganizationTable.organization_id
+  // Each organization can have at most one enterprise settings record
+  organization_id       String   @unique
+  
+  // Microsoft Entra ID (Azure AD) SSO Configuration
+  // The tenant ID for the organization's Entra ID instance
+  entra_tenant_id       String?
+  // The client/application ID registered in Entra ID for SSO
+  entra_client_id       String?
+  
+  // AD Group to Role/Team Mappings (JSON format)
+  // Structure: { "group_id": { "role": "org_admin|team_admin|team_member", "team_id": "..." } }
+  // This provides a quick lookup for group mappings without joining to LiteLLM_ADGroupMapping
+  ad_group_mappings     Json     @default("{}")
+  
+  // Default team ID for new users who don't match any AD group mapping
+  default_team_id       String?
+  
+  // External Secret Manager Configuration
+  // Type of secret manager: "aws" for AWS Secrets Manager, "vault" for HashiCorp Vault
+  secret_manager_type   String?
+  // Secret manager connection configuration (JSON format)
+  // For AWS: { "region_name": "...", "prefix": "...", "role_arn": "..." }
+  // For Vault: { "vault_addr": "...", "auth_method": "...", "mount_point": "...", ... }
+  secret_manager_config Json     @default("{}")
+  
+  // Organization-level rate limit configuration (JSON format)
+  // Structure: { "rpm_limit": ..., "tpm_limit": ..., "window_seconds": ... }
+  rate_limit_config     Json     @default("{}")
+  
+  // Audit timestamps
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+  
+  // Index for fast lookup by organization_id
+  // Supports efficient queries when loading organization settings
+  @@index([organization_id])
+}
+
+// =============================================================================
+// AD Group to Role/Team Mappings
+// =============================================================================
+// Stores detailed mappings from Azure AD group IDs to internal roles and teams.
+// This table allows fine-grained control over how AD group membership translates
+// to LiteLLM permissions and team assignments.
+//
+// When a user authenticates via Entra ID SSO, their AD group memberships are
+// extracted from the JWT token and matched against these mappings to determine
+// their role and team assignments.
+//
+// Requirements: 21.1 - Define tables for enterprise-specific data (AD group mappings)
+// =============================================================================
+model LiteLLM_ADGroupMapping {
+  // Primary key - UUID for unique identification
+  id              String   @id @default(uuid())
+  
+  // Foreign key reference to LiteLLM_OrganizationTable.organization_id
+  // Mappings are scoped to a specific organization
+  organization_id String
+  
+  // The Azure AD group object ID (GUID format)
+  // This is the unique identifier for the group in Entra ID
+  ad_group_id     String
+  
+  // The internal role to assign to users in this AD group
+  // Valid values: "org_admin", "team_admin", "team_member"
+  // If null, the mapping only assigns team membership without a specific role
+  role            String?
+  
+  // The team ID to assign users to when they belong to this AD group
+  // Foreign key reference to LiteLLM_TeamTable.team_id
+  // If null, the mapping only assigns a role without team membership
+  team_id         String?
+  
+  // Priority for conflict resolution when a user belongs to multiple AD groups
+  // Higher priority (larger number) takes precedence
+  // Default is 0 for standard priority
+  priority        Int      @default(0)
+  
+  // Audit timestamps
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+  
+  // Unique constraint: each AD group can only have one mapping per organization
+  // This prevents conflicting mappings for the same group
+  @@unique([organization_id, ad_group_id])
+  
+  // Index for fast lookup of all mappings for an organization
+  // Supports efficient loading of mappings during authentication
+  @@index([organization_id])
+}
+
+// =============================================================================
+// Rate Limit Configurations
+// =============================================================================
+// Stores rate limit configurations for various entity types (organizations,
+// teams, users, API keys). This allows hierarchical rate limiting where
+// limits can be set at any level of the tenant hierarchy.
+//
+// Rate limits are enforced using a sliding window algorithm with Redis
+// for distributed state storage.
+//
+// Requirements: 21.1 - Define tables for enterprise-specific data (rate limit configs)
+// =============================================================================
+model LiteLLM_RateLimitConfig {
+  // Primary key - UUID for unique identification
+  id              String   @id @default(uuid())
+  
+  // The type of entity this rate limit applies to
+  // Valid values: "organization", "team", "user", "key"
+  entity_type     String
+  
+  // The ID of the entity (organization_id, team_id, user_id, or key token)
+  // This is a polymorphic reference depending on entity_type
+  entity_id       String
+  
+  // Requests per minute limit
+  // If null, no RPM limit is enforced for this entity
+  rpm_limit       Int?
+  
+  // Tokens per minute limit
+  // If null, no TPM limit is enforced for this entity
+  tpm_limit       Int?
+  
+  // Sliding window size in seconds for rate limit calculation
+  // Default is 60 seconds (1 minute) for standard per-minute limits
+  window_seconds  Int      @default(60)
+  
+  // Audit timestamps
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+  
+  // Unique constraint: each entity can only have one rate limit configuration
+  // This prevents conflicting rate limits for the same entity
+  @@unique([entity_type, entity_id])
+  
+  // Composite index for fast lookup by entity type and ID
+  // Supports efficient rate limit checks during request processing
+  @@index([entity_type, entity_id])
+}
+
+// =============================================================================
+// Secret Metadata
+// =============================================================================
+// Stores metadata about secrets managed through external secret managers
+// (AWS Secrets Manager or HashiCorp Vault). The actual secret values are
+// stored in the external secret manager, not in this table.
+//
+// This table provides:
+// - Inventory of secrets per organization
+// - Secret type and provider classification
+// - Expiration and rotation tracking
+// - Audit trail for secret creation
+//
+// Requirements: 21.1 - Define tables for enterprise-specific data (secret metadata)
+// =============================================================================
+model LiteLLM_SecretMetadata {
+  // Primary key - UUID for unique identification
+  id              String   @id @default(uuid())
+  
+  // Foreign key reference to LiteLLM_OrganizationTable.organization_id
+  // Secrets are scoped to a specific organization for tenant isolation
+  organization_id String
+  
+  // The name/identifier of the secret in the external secret manager
+  // This is used to construct the full secret path in AWS/Vault
+  secret_name     String
+  
+  // Classification of the secret type
+  // Valid values: "api_key", "credential", "config"
+  // - api_key: LLM provider API keys (OpenAI, Anthropic, etc.)
+  // - credential: Service account credentials, database passwords
+  // - config: Configuration values that should be kept secret
+  secret_type     String
+  
+  // The LLM provider this secret is associated with (if applicable)
+  // Valid values: "openai", "anthropic", "azure", "google", "aws", etc.
+  // Null for non-provider secrets
+  provider        String?
+  
+  // Human-readable description of the secret's purpose
+  description     String?
+  
+  // When the secret expires and should be rotated
+  // Null if the secret does not expire
+  expires_at      DateTime?
+  
+  // When the secret was last rotated
+  // Null if the secret has never been rotated
+  last_rotated_at DateTime?
+  
+  // Audit timestamps
+  created_at      DateTime @default(now())
+  // User ID of the user who created this secret
+  created_by      String
+  updated_at      DateTime @updatedAt
+  
+  // Unique constraint: each secret name must be unique within an organization
+  // This prevents naming conflicts and ensures clear secret identification
+  @@unique([organization_id, secret_name])
+  
+  // Index for fast lookup of all secrets for an organization
+  // Supports efficient secret listing and management
+  @@index([organization_id])
+}
+
+// =============================================================================
+// Enterprise Audit Log
+// =============================================================================
+// Extended audit log with enterprise-specific fields for comprehensive
+// security auditing and compliance. This table captures administrative
+// actions, authentication events, and security violations with full
+// context for investigation.
+//
+// This extends the core LiteLLM_AuditLog with additional fields for:
+// - Multi-tenant context (organization_id, team_id)
+// - Request metadata (IP address, user agent)
+// - Detailed change tracking (before/after values)
+// - Custom metadata for extensibility
+//
+// Requirements: 21.1 - Define tables for enterprise-specific data (audit log)
+// Requirements: 21.3 - Include appropriate indexes for query performance
+// =============================================================================
+model LiteLLM_EnterpriseAuditLog {
+  // Primary key - UUID for unique identification
+  id              String   @id @default(uuid())
+  
+  // When the audited action occurred
+  // Defaults to current time for automatic timestamping
+  timestamp       DateTime @default(now())
+  
+  // The type of action that was performed
+  // Valid values: "create", "update", "delete", "login", "logout",
+  //               "login_failed", "access_denied", "secret_access", "budget_exceeded"
+  action          String
+  
+  // The ID of the actor who performed the action
+  // This could be a user_id, api_key hash, or system identifier
+  actor_id        String
+  
+  // The type of actor
+  // Valid values: "user", "system", "api_key"
+  actor_type      String
+  
+  // The type of resource that was affected
+  // Valid values: "organization", "team", "user", "key", "secret", "session", etc.
+  resource_type   String
+  
+  // The ID of the affected resource
+  resource_id     String
+  
+  // Multi-tenant context
+  // Foreign key reference to LiteLLM_OrganizationTable.organization_id
+  // Null for system-level actions not scoped to an organization
+  organization_id String?
+  
+  // Foreign key reference to LiteLLM_TeamTable.team_id
+  // Null for organization-level or system-level actions
+  team_id         String?
+  
+  // Request metadata for security investigation
+  // The client IP address (supports X-Forwarded-For for proxied requests)
+  ip_address      String?
+  
+  // The User-Agent header from the request
+  user_agent      String?
+  
+  // Change tracking for update actions
+  // The state of the resource before the change (JSON format)
+  // Sensitive fields are automatically redacted
+  before_value    Json?
+  
+  // The state of the resource after the change (JSON format)
+  // Sensitive fields are automatically redacted
+  after_value     Json?
+  
+  // Additional metadata for extensibility (JSON format)
+  // Can include custom fields like error messages, request IDs, etc.
+  metadata        Json     @default("{}")
+  
+  // Index for filtering audit logs by organization
+  // Supports tenant-scoped audit log queries
+  @@index([organization_id])
+  
+  // Index for filtering audit logs by actor
+  // Supports investigation of actions by a specific user
+  @@index([actor_id])
+  
+  // Index for filtering audit logs by timestamp
+  // Supports time-range queries for compliance reporting
+  @@index([timestamp])
+  
+  // Index for filtering audit logs by action type
+  // Supports queries for specific action types (e.g., all login failures)
+  @@index([action])
+}

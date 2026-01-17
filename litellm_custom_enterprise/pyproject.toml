@@ -1,0 +1,87 @@
+[tool.poetry]
+name = "litellm-custom-enterprise"
+version = "0.1.0"
+description = "Custom enterprise module for LiteLLM with multi-tenant features, SSO, cost tracking, and more"
+authors = ["Your Organization"]
+readme = "README.md"
+license = "Proprietary"
+packages = [
+    { include = "litellm_custom_enterprise", from = ".." },
+]
+
+[tool.poetry.urls]
+homepage = "https://litellm.ai"
+documentation = "https://docs.litellm.ai"
+
+[tool.poetry.dependencies]
+python = ">=3.9,<4.0"
+
+# Core dependencies
+pydantic = "^2.5.0"
+fastapi = ">=0.120.1"
+
+# Authentication
+PyJWT = "^2.10.1"
+cryptography = "*"
+
+# Database
+prisma = "0.11.0"
+
+# Redis for rate limiting
+redis = ">=4.5.0"
+
+# AWS integration (optional)
+boto3 = { version = ">=1.36.0", optional = true }
+
+# Azure identity for Entra ID
+azure-identity = { version = "^1.15.0", optional = true }
+
+# HTTP client
+httpx = ">=0.23.0"
+
+# YAML configuration
+pyyaml = "^6.0.1"
+
+# Utilities
+python-dateutil = "^2.8.2"
+
+[tool.poetry.extras]
+aws = ["boto3"]
+azure = ["azure-identity"]
+all = ["boto3", "azure-identity"]
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4.3"
+pytest-asyncio = "^0.21.1"
+pytest-mock = "^3.12.0"
+hypothesis = "^6.92.0"
+mypy = "^1.0"
+ruff = "^0.1.0"
+black = "^23.12.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.mypy]
+plugins = "pydantic.mypy"
+python_version = "3.9"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4"]
+ignore = ["E501"]
+
+[tool.black]
+line-length = 100
+target-version = ["py39"]

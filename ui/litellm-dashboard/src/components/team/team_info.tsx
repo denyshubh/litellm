@@ -938,7 +938,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                     <Input.TextArea
                       rows={6}
                       placeholder='{"namespace": "admin", "mount": "secret", "path_prefix": "litellm"}'
-                      disabled={!premiumUser}
                     />
                   </Form.Item>
 

@@ -533,9 +533,55 @@ except ImportError:
     enterprise_proxy_config = None
 ###################
 
+###################
+# Import custom enterprise routes (litellm_custom_enterprise)
+custom_enterprise_router = APIRouter()
+custom_enterprise_config = None
+try:
+    from litellm_custom_enterprise import (
+        CustomEnterpriseConfig,
+        get_custom_enterprise_routers,
+    )
+    
+    # Get all custom enterprise routers
+    _custom_routers = get_custom_enterprise_routers()
+    
+    # Create a combined router for all custom enterprise endpoints
+    for router_name, router in _custom_routers.items():
+        custom_enterprise_router.include_router(router)
+    
+    # Load config from environment
+    custom_enterprise_config = CustomEnterpriseConfig(
+        enabled=os.getenv("CUSTOM_ENTERPRISE_ENABLED", "true").lower() == "true",
+        enable_multi_tenant=os.getenv("CUSTOM_ENTERPRISE_MULTI_TENANT", "true").lower() == "true",
+        enable_sso=os.getenv("CUSTOM_ENTERPRISE_SSO", "false").lower() == "true",
+        enable_billing=os.getenv("CUSTOM_ENTERPRISE_BILLING", "true").lower() == "true",
+        enable_rate_limiting=os.getenv("CUSTOM_ENTERPRISE_RATE_LIMITING", "true").lower() == "true",
+        enable_audit=os.getenv("CUSTOM_ENTERPRISE_AUDIT", "true").lower() == "true",
+        enable_secrets=os.getenv("CUSTOM_ENTERPRISE_SECRETS", "false").lower() == "true",
+        entra_tenant_id=os.getenv("CUSTOM_ENTERPRISE_ENTRA_TENANT_ID"),
+        entra_client_id=os.getenv("CUSTOM_ENTERPRISE_ENTRA_CLIENT_ID"),
+        entra_client_secret=os.getenv("CUSTOM_ENTERPRISE_ENTRA_CLIENT_SECRET"),
+        entra_redirect_uri=os.getenv("CUSTOM_ENTERPRISE_ENTRA_REDIRECT_URI"),
+        secret_manager_type=os.getenv("CUSTOM_ENTERPRISE_SECRET_MANAGER_TYPE"),
+        aws_region=os.getenv("CUSTOM_ENTERPRISE_AWS_REGION"),
+        vault_url=os.getenv("CUSTOM_ENTERPRISE_VAULT_URL"),
+        vault_token=os.getenv("CUSTOM_ENTERPRISE_VAULT_TOKEN"),
+        redis_host=os.getenv("CUSTOM_ENTERPRISE_REDIS_HOST"),
+        redis_port=int(os.getenv("CUSTOM_ENTERPRISE_REDIS_PORT", "6379")),
+        redis_password=os.getenv("CUSTOM_ENTERPRISE_REDIS_PASSWORD"),
+    )
+except ImportError:
+    pass
+###################
+
 server_root_path = os.getenv("SERVER_ROOT_PATH", "")
 _license_check = LicenseCheck()
-premium_user: bool = _license_check.is_premium()
+# Check if custom enterprise module is enabled - if so, treat as premium user
+_custom_enterprise_enabled = (
+    custom_enterprise_config is not None and custom_enterprise_config.enabled
+)
+premium_user: bool = _license_check.is_premium() or _custom_enterprise_enabled
 premium_user_data: Optional[
     "EnterpriseLicenseData"
 ] = _license_check.airgapped_license_data
@@ -776,6 +822,41 @@ async def proxy_startup_event(app: FastAPI):  # noqa: PLR0915
 
     ## [Optional] Initialize dd tracer
     ProxyStartupEvent._init_dd_tracer()
+
+    ## Initialize custom enterprise module
+    if custom_enterprise_config is not None and custom_enterprise_config.enabled:
+        try:
+            from litellm_custom_enterprise.integration import setup_custom_enterprise
+            
+            # Get redis client if available for rate limiting
+            _redis_client = None
+            if custom_enterprise_config.enable_rate_limiting:
+                try:
+                    import redis.asyncio as redis
+                    if custom_enterprise_config.redis_host:
+                        _redis_client = redis.Redis(
+                            host=custom_enterprise_config.redis_host,
+                            port=custom_enterprise_config.redis_port,
+                            password=custom_enterprise_config.redis_password,
+                            decode_responses=True,
+                        )
+                    elif redis_usage_cache is not None:
+                        # Reuse existing redis connection if available
+                        _redis_client = getattr(redis_usage_cache, 'redis_client', None)
+                except Exception as redis_err:
+                    verbose_proxy_logger.warning(
+                        f"Custom enterprise: Could not initialize Redis for rate limiting: {redis_err}"
+                    )
+            
+            await setup_custom_enterprise(
+                app=app,
+                prisma_client=prisma_client,
+                config=custom_enterprise_config,
+                redis_client=_redis_client,
+            )
+            verbose_proxy_logger.info("Custom enterprise module initialized successfully")
+        except Exception as e:
+            verbose_proxy_logger.error(f"Failed to initialize custom enterprise module: {e}")
 
     ## Initialize shared aiohttp session for connection reuse
     shared_aiohttp_session = await _initialize_shared_aiohttp_session()
@@ -10478,6 +10559,7 @@ app.include_router(router_settings_router)
 app.include_router(cache_settings_router)
 app.include_router(user_agent_analytics_router)
 app.include_router(enterprise_router)
+app.include_router(custom_enterprise_router)  # Custom enterprise endpoints (/custom/*)
 app.include_router(ui_discovery_endpoints_router)
 app.include_router(agent_endpoints_router)
 app.include_router(a2a_router)

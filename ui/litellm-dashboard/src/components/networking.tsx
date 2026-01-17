@@ -1057,9 +1057,8 @@ export const teamDeleteCall = async (accessToken: string, teamID: string) => {
     const data = await response.json();
     console.log(data);
     return data;
-    // Handle success - you might want to update some state or UI based on the created key
   } catch (error) {
-    console.error("Failed to delete key:", error);
+    console.error("Failed to delete team:", error);
     throw error;
   }
 };
@@ -1240,9 +1239,8 @@ export const teamInfoCall = async (accessToken: string, teamID: string | null) =
     const data = await response.json();
     console.log("API Response:", data);
     return data;
-    // Handle success - you might want to update some state or UI based on the created key
   } catch (error) {
-    console.error("Failed to create key:", error);
+    console.error("Failed to get team info:", error);
     throw error;
   }
 };
@@ -1332,7 +1330,7 @@ export const teamListCall = async (
    */
   try {
     let url = proxyBaseUrl ? `${proxyBaseUrl}/team/list` : `/team/list`;
-    console.log("in teamInfoCall");
+    console.log("in teamListCall");
     const queryParams = new URLSearchParams();
 
     if (userID) {
@@ -1374,9 +1372,8 @@ export const teamListCall = async (
     const data = await response.json();
     console.log("/team/list API Response:", data);
     return data;
-    // Handle success - you might want to update some state or UI based on the created key
   } catch (error) {
-    console.error("Failed to create key:", error);
+    console.error("Failed to list teams:", error);
     throw error;
   }
 };
@@ -1454,7 +1451,7 @@ export const organizationListCall = async (
     const data = await response.json();
     return data;
   } catch (error) {
-    console.error("Failed to create key:", error);
+    console.error("Failed to list organizations:", error);
     throw error;
   }
 };
@@ -1465,7 +1462,7 @@ export const organizationInfoCall = async (accessToken: string, organizationID: 
     if (organizationID) {
       url = `${url}?organization_id=${organizationID}`;
     }
-    console.log("in teamInfoCall");
+    console.log("in organizationInfoCall");
     const response = await fetch(url, {
       method: "GET",
       headers: {
@@ -1484,23 +1481,21 @@ export const organizationInfoCall = async (accessToken: string, organizationID: 
     const data = await response.json();
     console.log("API Response:", data);
     return data;
-    // Handle success - you might want to update some state or UI based on the created key
   } catch (error) {
-    console.error("Failed to create key:", error);
+    console.error("Failed to get organization info:", error);
     throw error;
   }
 };
 
 export const organizationCreateCall = async (
   accessToken: string,
-  formValues: Record<string, any>, // Assuming formValues is an object
+  formValues: Record<string, any>,
 ) => {
   try {
-    console.log("Form Values in organizationCreateCall:", formValues); // Log the form values before making the API call
+    console.log("Form Values in organizationCreateCall:", formValues);
 
     if (formValues.metadata) {
       console.log("formValues.metadata:", formValues.metadata);
-      // if there's an exception JSON.parse, show it in the message
       try {
         formValues.metadata = JSON.parse(formValues.metadata);
       } catch (error) {
@@ -1517,7 +1512,7 @@ export const organizationCreateCall = async (
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        ...formValues, // Include formValues in the request body
+        ...formValues,
       }),
     });
 
@@ -1531,19 +1526,18 @@ export const organizationCreateCall = async (
     const data = await response.json();
     console.log("API Response:", data);
     return data;
-    // Handle success - you might want to update some state or UI based on the created key
   } catch (error) {
-    console.error("Failed to create key:", error);
+    console.error("Failed to create organization:", error);
     throw error;
   }
 };
 
 export const organizationUpdateCall = async (
   accessToken: string,
-  formValues: Record<string, any>, // Assuming formValues is an object
+  formValues: Record<string, any>,
 ) => {
   try {
-    console.log("Form Values in organizationUpdateCall:", formValues); // Log the form values before making the API call
+    console.log("Form Values in organizationUpdateCall:", formValues);
 
     const url = proxyBaseUrl ? `${proxyBaseUrl}/organization/update` : `/organization/update`;
     const response = await fetch(url, {
@@ -1553,7 +1547,7 @@ export const organizationUpdateCall = async (
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        ...formValues, // Include formValues in the request body
+        ...formValues,
       }),
     });
 
@@ -1565,11 +1559,10 @@ export const organizationUpdateCall = async (
     }
 
     const data = await response.json();
-    console.log("Update Team Response:", data);
+    console.log("Update Organization Response:", data);
     return data;
-    // Handle success - you might want to update some state or UI based on the created key
   } catch (error) {
-    console.error("Failed to create key:", error);
+    console.error("Failed to update organization:", error);
     throw error;
   }
 };
@@ -3591,13 +3584,12 @@ export const getPossibleUserRoles = async (accessToken: string) => {
 
 export const teamCreateCall = async (
   accessToken: string,
-  formValues: Record<string, any>, // Assuming formValues is an object
+  formValues: Record<string, any>,
 ) => {
   try {
-    console.log("Form Values in teamCreateCall:", formValues); // Log the form values before making the API call
+    console.log("Form Values in teamCreateCall:", formValues);
     if (formValues.metadata) {
       console.log("formValues.metadata:", formValues.metadata);
-      // if there's an exception JSON.parse, show it in the message
       try {
         formValues.metadata = JSON.parse(formValues.metadata);
       } catch (error) {
@@ -3613,7 +3605,7 @@ export const teamCreateCall = async (
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        ...formValues, // Include formValues in the request body
+        ...formValues,
       }),
     });
 
@@ -3627,9 +3619,8 @@ export const teamCreateCall = async (
     const data = await response.json();
     console.log("API Response:", data);
     return data;
-    // Handle success - you might want to update some state or UI based on the created key
   } catch (error) {
-    console.error("Failed to create key:", error);
+    console.error("Failed to create team:", error);
     throw error;
   }
 };
@@ -3880,10 +3871,10 @@ export const keyUpdateCall = async (
 
 export const teamUpdateCall = async (
   accessToken: string,
-  formValues: Record<string, any>, // Assuming formValues is an object
+  formValues: Record<string, any>,
 ) => {
   try {
-    console.log("Form Values in teamUpateCall:", formValues); // Log the form values before making the API call
+    console.log("Form Values in teamUpdateCall:", formValues);
 
     const url = proxyBaseUrl ? `${proxyBaseUrl}/team/update` : `/team/update`;
     const response = await fetch(url, {
@@ -3893,7 +3884,7 @@ export const teamUpdateCall = async (
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        ...formValues, // Include formValues in the request body
+        ...formValues,
       }),
     });
 
@@ -3907,7 +3898,6 @@ export const teamUpdateCall = async (
     const data = (await response.json()) as { data: Team; team_id: string };
     console.log("Update Team Response:", data);
     return data;
-    // Handle success - you might want to update some state or UI based on the updated team
   } catch (error) {
     console.error("Failed to update team:", error);
     throw error;
@@ -8239,4 +8229,562 @@ export const updateUiSettings = async (accessToken: string, settings: Record<str
   }
   const data = await response.json();
   return data;
+};
+
+// ============================================================================
+// Custom Enterprise API Functions
+// These functions call the custom enterprise endpoints (/custom/*)
+// ============================================================================
+
+// Dashboard Metrics
+export interface CustomDashboardSummary {
+  total_requests: number;
+  total_tokens: number;
+  total_cost: number;
+  unique_users: number;
+  period: { start_date?: string; end_date?: string };
+}
+
+export interface CustomTimeSeriesDataPoint {
+  timestamp: string;
+  value: number;
+}
+
+export interface CustomTimeSeriesResponse {
+  metric: string;
+  granularity: string;
+  data: CustomTimeSeriesDataPoint[];
+}
+
+export interface CustomModelBreakdownItem {
+  model: string;
+  cost: number;
+  tokens: number;
+  requests: number;
+  percentage: number;
+}
+
+export interface CustomTeamComparisonItem {
+  team_id: string;
+  team_alias: string;
+  cost: number;
+  tokens: number;
+  requests: number;
+}
+
+export const customDashboardSummaryCall = async (
+  accessToken: string,
+  organizationId: string,
+  teamId?: string | null,
+  startDate?: string | null,
+  endDate?: string | null
+): Promise<CustomDashboardSummary> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("organization_id", organizationId);
+  if (teamId) queryParams.append("team_id", teamId);
+  if (startDate) queryParams.append("start_date", startDate);
+  if (endDate) queryParams.append("end_date", endDate);
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/dashboard/summary?${queryParams.toString()}`
+    : `/custom/dashboard/summary?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customDashboardTimeSeriesCall = async (
+  accessToken: string,
+  organizationId: string,
+  metric: string,
+  granularity: string,
+  startDate: string,
+  endDate: string,
+  teamId?: string | null
+): Promise<CustomTimeSeriesResponse> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("organization_id", organizationId);
+  queryParams.append("metric", metric);
+  queryParams.append("granularity", granularity);
+  queryParams.append("start_date", startDate);
+  queryParams.append("end_date", endDate);
+  if (teamId) queryParams.append("team_id", teamId);
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/dashboard/time-series?${queryParams.toString()}`
+    : `/custom/dashboard/time-series?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customDashboardModelsCall = async (
+  accessToken: string,
+  organizationId: string,
+  startDate: string,
+  endDate: string,
+  teamId?: string | null
+): Promise<{ models: CustomModelBreakdownItem[] }> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("organization_id", organizationId);
+  queryParams.append("start_date", startDate);
+  queryParams.append("end_date", endDate);
+  if (teamId) queryParams.append("team_id", teamId);
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/dashboard/models?${queryParams.toString()}`
+    : `/custom/dashboard/models?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customDashboardTeamsCall = async (
+  accessToken: string,
+  organizationId: string,
+  startDate: string,
+  endDate: string
+): Promise<{ teams: CustomTeamComparisonItem[] }> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("organization_id", organizationId);
+  queryParams.append("start_date", startDate);
+  queryParams.append("end_date", endDate);
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/dashboard/teams?${queryParams.toString()}`
+    : `/custom/dashboard/teams?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customDashboardExportCall = async (
+  accessToken: string,
+  organizationId: string,
+  startDate: string,
+  endDate: string,
+  format: "csv" | "json" = "csv",
+  teamId?: string | null
+): Promise<Blob> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("organization_id", organizationId);
+  queryParams.append("start_date", startDate);
+  queryParams.append("end_date", endDate);
+  queryParams.append("format", format);
+  if (teamId) queryParams.append("team_id", teamId);
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/dashboard/export?${queryParams.toString()}`
+    : `/custom/dashboard/export?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.blob();
+};
+
+// Billing/Cost Endpoints
+export interface CustomCostQueryResponse {
+  entity_type: string;
+  entity_id: string;
+  start_date: string;
+  end_date: string;
+  total_cost: number;
+  total_tokens: number;
+  total_requests: number;
+  data: any[];
+}
+
+export interface CustomBudgetStatus {
+  entity_type: string;
+  entity_id: string;
+  status: string;
+  current_spend: number;
+  budget_limit: number;
+  remaining: number;
+  reset_at?: string | null;
+}
+
+export const customGetOrganizationCostsCall = async (
+  accessToken: string,
+  organizationId: string,
+  startDate: string,
+  endDate: string,
+  groupBy: string = "day"
+): Promise<CustomCostQueryResponse> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("start_date", startDate);
+  queryParams.append("end_date", endDate);
+  queryParams.append("group_by", groupBy);
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/costs/organization/${organizationId}?${queryParams.toString()}`
+    : `/custom/costs/organization/${organizationId}?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customGetTeamCostsCall = async (
+  accessToken: string,
+  teamId: string,
+  startDate: string,
+  endDate: string,
+  groupBy: string = "day"
+): Promise<CustomCostQueryResponse> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("start_date", startDate);
+  queryParams.append("end_date", endDate);
+  queryParams.append("group_by", groupBy);
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/costs/team/${teamId}?${queryParams.toString()}`
+    : `/custom/costs/team/${teamId}?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customGetBudgetStatusCall = async (
+  accessToken: string,
+  entityType: string,
+  entityId: string
+): Promise<CustomBudgetStatus> => {
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/budgets/${entityType}/${entityId}`
+    : `/custom/budgets/${entityType}/${entityId}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customSetBudgetCall = async (
+  accessToken: string,
+  entityType: string,
+  entityId: string,
+  budgetConfig: {
+    max_budget?: number | null;
+    soft_budget?: number | null;
+    budget_duration?: string | null;
+  }
+): Promise<CustomBudgetStatus> => {
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/budgets/${entityType}/${entityId}`
+    : `/custom/budgets/${entityType}/${entityId}`;
+
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(budgetConfig),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+// Rate Limiting Endpoints
+export interface CustomRateLimitConfig {
+  entity_type: string;
+  entity_id: string;
+  rpm_limit?: number | null;
+  tpm_limit?: number | null;
+  window_seconds: number;
+}
+
+export interface CustomRateLimitStatus {
+  entity_type: string;
+  entity_id: string;
+  rpm?: { limit: number; current: number; remaining: number; window_seconds: number } | null;
+  tpm?: { limit: number; current: number; remaining: number; window_seconds: number } | null;
+}
+
+export const customGetRateLimitConfigCall = async (
+  accessToken: string,
+  entityType: string,
+  entityId: string
+): Promise<CustomRateLimitConfig> => {
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/rate-limits/${entityType}/${entityId}`
+    : `/custom/rate-limits/${entityType}/${entityId}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customSetRateLimitCall = async (
+  accessToken: string,
+  entityType: string,
+  entityId: string,
+  config: {
+    rpm_limit?: number | null;
+    tpm_limit?: number | null;
+    window_seconds?: number | null;
+  }
+): Promise<CustomRateLimitConfig> => {
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/rate-limits/${entityType}/${entityId}`
+    : `/custom/rate-limits/${entityType}/${entityId}`;
+
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(config),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+export const customGetRateLimitStatusCall = async (
+  accessToken: string,
+  entityType: string,
+  entityId: string
+): Promise<CustomRateLimitStatus> => {
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/rate-limits/${entityType}/${entityId}/status`
+    : `/custom/rate-limits/${entityType}/${entityId}/status`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+// Audit Log Endpoints
+export interface CustomAuditLogEntry {
+  id: string;
+  timestamp: string;
+  action: string;
+  actor_id: string;
+  actor_type: string;
+  resource_type: string;
+  resource_id: string;
+  organization_id?: string | null;
+  team_id?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  before_value?: Record<string, any> | null;
+  after_value?: Record<string, any> | null;
+  metadata: Record<string, any>;
+}
+
+export interface CustomAuditLogListResponse {
+  items: CustomAuditLogEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export const customQueryAuditLogsCall = async (
+  accessToken: string,
+  params: {
+    organization_id?: string | null;
+    actor_id?: string | null;
+    action?: string | null;
+    resource_type?: string | null;
+    start_date?: string | null;
+    end_date?: string | null;
+    page?: number;
+    page_size?: number;
+  }
+): Promise<CustomAuditLogListResponse> => {
+  const queryParams = new URLSearchParams();
+  if (params.organization_id) queryParams.append("organization_id", params.organization_id);
+  if (params.actor_id) queryParams.append("actor_id", params.actor_id);
+  if (params.action) queryParams.append("action", params.action);
+  if (params.resource_type) queryParams.append("resource_type", params.resource_type);
+  if (params.start_date) queryParams.append("start_date", params.start_date);
+  if (params.end_date) queryParams.append("end_date", params.end_date);
+  if (params.page) queryParams.append("page", params.page.toString());
+  if (params.page_size) queryParams.append("page_size", params.page_size.toString());
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/audit-logs?${queryParams.toString()}`
+    : `/custom/audit-logs?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
+};
+
+// Health Check Endpoints
+export interface CustomHealthCheckResponse {
+  status: string;
+  version: string;
+  timestamp: string;
+  components: Array<{
+    name: string;
+    status: string;
+    message?: string | null;
+    latency_ms?: number | null;
+    last_check?: string | null;
+  }>;
+}
+
+export const customHealthCheckCall = async (
+  accessToken: string,
+  includeDetails: boolean = true
+): Promise<CustomHealthCheckResponse> => {
+  const queryParams = new URLSearchParams();
+  queryParams.append("include_details", includeDetails.toString());
+
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/custom/health?${queryParams.toString()}`
+    : `/custom/health?${queryParams.toString()}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(deriveErrorMessage(errorData));
+  }
+
+  return response.json();
 };

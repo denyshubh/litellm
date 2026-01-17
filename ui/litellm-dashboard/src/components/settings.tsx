@@ -621,29 +621,12 @@ const Settings: React.FC<SettingsPageProps> = ({ accessToken, userRole, userID, 
                     {Object.entries(alerts_to_UI_NAME).map(([key, value], index) => (
                       <TableRow key={index}>
                         <TableCell>
-                          {key == "region_outage_alerts" ? (
-                            premiumUser ? (
-                              <Switch
-                                id="switch"
-                                name="switch"
-                                checked={isAlertOn(key)}
-                                onChange={() => handleSwitchChange(key)}
-                              />
-                            ) : (
-                              <Button className="flex items-center justify-center">
-                                <a href="https://forms.gle/W3U4PZpJGFHWtHyA9" target="_blank">
-                                  ✨ Enterprise Feature
-                                </a>
-                              </Button>
-                            )
-                          ) : (
-                            <Switch
-                              id="switch"
-                              name="switch"
-                              checked={isAlertOn(key)}
-                              onChange={() => handleSwitchChange(key)}
-                            />
-                          )}
+                          <Switch
+                            id="switch"
+                            name="switch"
+                            checked={isAlertOn(key)}
+                            onChange={() => handleSwitchChange(key)}
+                          />
                         </TableCell>
                         <TableCell>
                           <Text>{value}</Text>

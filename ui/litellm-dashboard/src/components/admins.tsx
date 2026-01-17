@@ -126,12 +126,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleShowAllowedIPs = async () => {
     try {
-      if (premiumUser !== true) {
-        NotificationsManager.fromBackend(
-          "This feature is only available for premium users. Please upgrade your account.",
-        );
-        return;
-      }
       if (accessToken) {
         const data = await getAllowedIPs(accessToken);
         setAllowedIPs(data && data.length > 0 ? data : [all_ip_address_allowed]);
@@ -143,9 +137,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       NotificationsManager.fromBackend(`Failed to fetch allowed IPs ${error}`);
       setAllowedIPs([all_ip_address_allowed]);
     } finally {
-      if (premiumUser === true) {
-        setIsAllowedIPModalVisible(true);
-      }
+      setIsAllowedIPModalVisible(true);
     }
   };
 
@@ -537,11 +529,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div>
                   <Button
                     style={{ width: "150px" }}
-                    onClick={() =>
-                      premiumUser === true
-                        ? setIsUIAccessControlModalVisible(true)
-                        : NotificationsManager.fromBackend("Only premium users can configure UI access control")
-                    }
+                    onClick={() => setIsUIAccessControlModalVisible(true)}
                   >
                     UI Access Control
                   </Button>

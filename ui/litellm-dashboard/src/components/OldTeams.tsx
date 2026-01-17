@@ -1227,11 +1227,7 @@ const Teams: React.FC<TeamProps> = ({
                       <Form.Item
                         label="Secret Manager Settings"
                         name="secret_manager_settings"
-                        help={
-                          premiumUser
-                            ? "Enter secret manager configuration as a JSON object."
-                            : "Premium feature - Upgrade to manage secret manager settings."
-                        }
+                        help="Enter secret manager configuration as a JSON object."
                         rules={[
                           {
                             validator: async (_, value) => {
@@ -1251,7 +1247,6 @@ const Teams: React.FC<TeamProps> = ({
                         <Input.TextArea
                           rows={4}
                           placeholder='{"namespace": "admin", "mount": "secret", "path_prefix": "litellm"}'
-                          disabled={!premiumUser}
                         />
                       </Form.Item>
                       <Form.Item
@@ -1299,13 +1294,8 @@ const Teams: React.FC<TeamProps> = ({
                         help="Bypass global guardrails for this team"
                       >
                         <Switch
-                          disabled={!premiumUser}
-                          checkedChildren={
-                            premiumUser ? "Yes" : "Premium feature - Upgrade to disable global guardrails by team"
-                          }
-                          unCheckedChildren={
-                            premiumUser ? "No" : "Premium feature - Upgrade to disable global guardrails by team"
-                          }
+                          checkedChildren="Yes"
+                          unCheckedChildren="No"
                         />
                       </Form.Item>
                       <Form.Item
