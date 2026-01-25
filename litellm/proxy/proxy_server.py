@@ -537,9 +537,11 @@ except ImportError:
 # Import custom enterprise routes (litellm_custom_enterprise)
 custom_enterprise_router = APIRouter()
 custom_enterprise_config = None
+custom_enterprise_proxy_config = None
 try:
     from litellm_custom_enterprise import (
         CustomEnterpriseConfig,
+        CustomEnterpriseProxyConfig,
         get_custom_enterprise_routers,
     )
     
@@ -550,7 +552,12 @@ try:
     for router_name, router in _custom_routers.items():
         custom_enterprise_router.include_router(router)
     
-    # Load config from environment
+    # Use new config pattern (follows EnterpriseProxyConfig pattern)
+    # Config will be loaded from general_settings during proxy startup
+    if CustomEnterpriseProxyConfig is not None:
+        custom_enterprise_proxy_config = CustomEnterpriseProxyConfig()
+    
+    # Legacy config from environment (for backward compatibility)
     custom_enterprise_config = CustomEnterpriseConfig(
         enabled=os.getenv("CUSTOM_ENTERPRISE_ENABLED", "true").lower() == "true",
         enable_multi_tenant=os.getenv("CUSTOM_ENTERPRISE_MULTI_TENANT", "true").lower() == "true",
@@ -1147,7 +1154,7 @@ try:
     app.mount(
         f"{litellm_asset_prefix}/_next",
         StaticFiles(directory=os.path.join(ui_path, "_next")),
-        name="next_static",
+        name="next_static_prefixed",
     )
     # print(f"mounted _next at {server_root_path}/ui/_next")
 
@@ -1196,8 +1203,10 @@ try:
             f"Error while restructuring UI directory {ui_path}: {e}"
         )
 
-except Exception:
-    pass
+except Exception as e:
+    verbose_proxy_logger.exception(f"Failed to mount UI: {e}")
+    import traceback
+    traceback.print_exc()
 current_dir = os.path.dirname(os.path.abspath(__file__))
 # ui_path = os.path.join(current_dir, "_experimental", "out")
 # # Mount this test directory instead
@@ -2657,6 +2666,10 @@ class ProxyConfig:
 
             if enterprise_proxy_config is not None:
                 await enterprise_proxy_config.load_enterprise_config(general_settings)
+
+            # Load custom enterprise config (follows same pattern as enterprise_proxy_config)
+            if custom_enterprise_proxy_config is not None:
+                await custom_enterprise_proxy_config.load_custom_enterprise_config(general_settings)
 
             ## pass through endpoints
             if general_settings.get("pass_through_endpoints", None) is not None:

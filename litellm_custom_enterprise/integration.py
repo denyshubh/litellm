@@ -5,36 +5,82 @@ This module provides the integration layer between the custom enterprise module
 and the LiteLLM proxy server. It handles:
 
 - Router registration for all custom enterprise endpoints
-- Middleware registration for tenant isolation and rate limiting
+- Hook registration for tenant isolation and rate limiting (via CustomLogger)
 - Callback registration for cost tracking and audit logging
 - Configuration loading and validation
 
-Usage:
-    from litellm_custom_enterprise.integration import setup_custom_enterprise
+Usage (New Pattern - Recommended):
+    # For router registration:
+    from litellm_custom_enterprise.proxy import router
+    app.include_router(router)
+    
+    # For configuration:
+    from litellm_custom_enterprise.proxy import CustomEnterpriseProxyConfig
+    
+    # In proxy_server.py during startup:
+    custom_enterprise_proxy_config = CustomEnterpriseProxyConfig()
+    await custom_enterprise_proxy_config.load_custom_enterprise_config(general_settings)
+
+Usage (Legacy Pattern - Backward Compatible):
+    from litellm_custom_enterprise.integration import (
+        setup_custom_enterprise,
+        get_custom_enterprise_routers,  # Deprecated - use router from proxy module
+    )
     
     # In your proxy startup code:
     await setup_custom_enterprise(app, prisma_client, config)
+    
+    # For router registration (deprecated):
+    routers = get_custom_enterprise_routers()
+    for name, router in routers.items():
+        app.include_router(router)
 
-Requirements: 20.1, 20.2, 20.3, 20.5, 20.6, 20.7
+Requirements: 8.5, 9.1, 9.2, 9.6, 20.1, 20.2, 20.3, 20.5, 20.6, 20.7
 """
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import FastAPI
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Global references for middleware and callbacks
-_tenant_middleware = None
-_rate_limit_middleware = None
+# Global references for hooks and callbacks
+_enterprise_hooks = None
 _cost_tracker_callback = None
 _audit_logger_callback = None
 
+# Global reference for the new config pattern
+_custom_enterprise_proxy_config = None
+
+
+# Import the new config class for re-export
+try:
+    from litellm_custom_enterprise.proxy.proxy_config import CustomEnterpriseProxyConfig
+except ImportError:
+    CustomEnterpriseProxyConfig = None  # type: ignore
+
 
 class CustomEnterpriseConfig:
-    """Configuration for the custom enterprise module."""
+    """
+    Configuration for the custom enterprise module.
+    
+    .. deprecated::
+        This class is deprecated. Use CustomEnterpriseProxyConfig instead,
+        which follows the original EnterpriseProxyConfig pattern and loads
+        configuration from general_settings.
+        
+        Migration:
+            # Old pattern (deprecated):
+            config = CustomEnterpriseConfig(enable_multi_tenant=True, ...)
+            await setup_custom_enterprise(app, prisma_client, config)
+            
+            # New pattern (recommended):
+            from litellm_custom_enterprise.proxy import CustomEnterpriseProxyConfig
+            custom_enterprise_proxy_config = CustomEnterpriseProxyConfig()
+            await custom_enterprise_proxy_config.load_custom_enterprise_config(general_settings)
+    """
     
     def __init__(
         self,
@@ -108,8 +154,9 @@ class CustomEnterpriseConfig:
 async def setup_custom_enterprise(
     app: FastAPI,
     prisma_client: Any,
-    config: Optional[CustomEnterpriseConfig] = None,
+    config: Optional[Union[CustomEnterpriseConfig, "CustomEnterpriseProxyConfig"]] = None,
     redis_client: Optional[Any] = None,
+    general_settings: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Set up the custom enterprise module with the LiteLLM proxy.
@@ -117,18 +164,51 @@ async def setup_custom_enterprise(
     This function initializes handlers for each module. Router registration
     is handled separately in proxy_server.py via get_custom_enterprise_routers().
     
+    Supports both the legacy CustomEnterpriseConfig and the new 
+    CustomEnterpriseProxyConfig patterns.
+    
     Args:
         app: The FastAPI application instance.
         prisma_client: The Prisma client for database operations.
         config: Optional configuration for the enterprise module.
+               Can be CustomEnterpriseConfig (legacy) or CustomEnterpriseProxyConfig (new).
         redis_client: Optional Redis client for rate limiting.
+        general_settings: Optional general_settings dict for new config pattern.
+                         If provided with CustomEnterpriseProxyConfig, will load config.
     
     Returns:
         Dictionary containing initialized handlers.
     
-    Requirements: 20.1, 20.2, 20.3, 20.5, 20.6
+    Requirements: 9.1, 9.2, 9.6, 20.1, 20.2, 20.3, 20.5, 20.6
     """
-    if config is None:
+    global _custom_enterprise_proxy_config
+    
+    # Handle new config pattern
+    if CustomEnterpriseProxyConfig is not None and isinstance(config, CustomEnterpriseProxyConfig):
+        _custom_enterprise_proxy_config = config
+        if general_settings is not None:
+            await config.load_custom_enterprise_config(general_settings)
+        
+        # Convert to legacy config for backward compatibility with existing setup code
+        legacy_config = CustomEnterpriseConfig(
+            enabled=True,
+            enable_multi_tenant=config.multi_tenant_enabled,
+            enable_sso=config.sso_enabled,
+            enable_billing=config.billing_enabled,
+            enable_rate_limiting=config.rate_limiting_enabled,
+            enable_audit=config.audit_enabled,
+            enable_secrets=config.secrets_enabled,
+            entra_tenant_id=config.sso_settings.get("entra_tenant_id") if config.sso_settings else None,
+            entra_client_id=config.sso_settings.get("entra_client_id") if config.sso_settings else None,
+            entra_client_secret=config.sso_settings.get("entra_client_secret") if config.sso_settings else None,
+            entra_redirect_uri=config.sso_settings.get("entra_redirect_uri") if config.sso_settings else None,
+            redis_host=config.rate_limit_settings.get("redis_host") if config.rate_limit_settings else None,
+            redis_port=config.rate_limit_settings.get("redis_port", 6379) if config.rate_limit_settings else 6379,
+            redis_password=config.rate_limit_settings.get("redis_password") if config.rate_limit_settings else None,
+        )
+        config = legacy_config
+        logger.info("Using new CustomEnterpriseProxyConfig pattern")
+    elif config is None:
         config = CustomEnterpriseConfig()
     
     if not config.enabled:
@@ -246,8 +326,9 @@ async def setup_custom_enterprise(
     except Exception as e:
         logger.error(f"Failed to initialize health check module: {e}")
     
-    # Register middleware with FastAPI app (Requirement 20.1)
-    await _register_middleware(app, prisma_client, redis_client, config, audit_logger)
+    # Register hooks with LiteLLM's callback system (Requirement 2.7, 12.1)
+    hooks = await _register_hooks(prisma_client, redis_client, config, audit_logger)
+    result["hooks"] = hooks
     
     # Register callbacks for cost tracking and audit logging (Requirement 20.2)
     callbacks = _register_callbacks(prisma_client, audit_logger, config)
@@ -258,73 +339,59 @@ async def setup_custom_enterprise(
     return result
 
 
-async def _register_middleware(
-    app: FastAPI,
+async def _register_hooks(
     prisma_client: Any,
     redis_client: Optional[Any],
     config: CustomEnterpriseConfig,
     audit_logger: Optional[Any]
-) -> None:
+) -> List[Any]:
     """
-    Register middleware with the FastAPI application.
+    Register hooks with LiteLLM's callback system.
     
-    Middleware order is important:
-    1. TenantMiddleware - extracts tenant context (must run first)
-    2. RateLimitMiddleware - enforces rate limits (needs tenant context)
+    Hooks replace middleware for LLM-level concerns:
+    - Request interception and transformation
+    - Response processing and tracking
+    - Tenant-specific routing
+    - Deployment-specific modifications
     
-    Requirements: 20.1
+    Requirements: 2.7, 12.1
     
     Args:
-        app: The FastAPI application instance.
         prisma_client: The Prisma client for database operations.
         redis_client: Optional Redis client for rate limiting.
         config: Enterprise module configuration.
         audit_logger: Optional audit logger for security events.
+    
+    Returns:
+        List of hook instances to register with LiteLLM.
     """
-    global _tenant_middleware, _rate_limit_middleware
+    global _enterprise_hooks
     
-    # Register TenantMiddleware for tenant isolation
-    if config.enable_multi_tenant:
-        try:
-            from litellm_custom_enterprise.multi_tenant.middleware import TenantMiddleware
-            
-            _tenant_middleware = TenantMiddleware(
-                app=app,
-                prisma_client=prisma_client,
-                audit_logger=audit_logger,
-                enforce_isolation=True
-            )
-            # Note: Middleware is added via app.add_middleware() but TenantMiddleware
-            # inherits from BaseHTTPMiddleware which requires special handling.
-            # The middleware is already initialized and will be used when added to app.
-            app.add_middleware(
-                TenantMiddleware,
-                prisma_client=prisma_client,
-                audit_logger=audit_logger,
-                enforce_isolation=True
-            )
-            logger.info("TenantMiddleware registered with FastAPI app")
-        except Exception as e:
-            logger.error(f"Failed to register TenantMiddleware: {e}")
+    hooks = []
     
-    # Register RateLimitMiddleware (requires Redis)
-    if config.enable_rate_limiting and redis_client:
+    # Register CustomEnterpriseHooks for tenant context and rate limiting
+    if config.enable_multi_tenant or config.enable_rate_limiting:
         try:
-            from litellm_custom_enterprise.rate_limiting.middleware import RateLimitMiddleware
-            from litellm_custom_enterprise.rate_limiting.limiter import RateLimiter
+            from litellm_custom_enterprise.proxy.hooks.enterprise_hooks import CustomEnterpriseHooks
             
-            # Create rate limiter instance
-            rate_limiter = RateLimiter(redis_client=redis_client, prisma_client=prisma_client)
+            # Get internal usage cache from litellm
+            try:
+                import litellm
+                internal_usage_cache = getattr(litellm.proxy.proxy_server, "internal_usage_cache", None)
+            except Exception:
+                internal_usage_cache = None
             
-            app.add_middleware(
-                RateLimitMiddleware,
-                rate_limiter=rate_limiter,
-                check_rpm=True,
-                check_tpm=False  # TPM is tracked post-request via callback
+            _enterprise_hooks = CustomEnterpriseHooks(
+                internal_usage_cache=internal_usage_cache,
+                prisma_client=prisma_client,
+                redis_client=redis_client
             )
-            logger.info("RateLimitMiddleware registered with FastAPI app")
+            hooks.append(_enterprise_hooks)
+            logger.info("CustomEnterpriseHooks registered with LiteLLM callback system")
         except Exception as e:
-            logger.error(f"Failed to register RateLimitMiddleware: {e}")
+            logger.error(f"Failed to register CustomEnterpriseHooks: {e}")
+    
+    return hooks
 
 
 def _register_callbacks(
@@ -378,27 +445,34 @@ def _register_callbacks(
 
 def get_custom_enterprise_callbacks() -> List[Any]:
     """
-    Get the list of custom enterprise callbacks for LiteLLM registration.
+    Get the list of custom enterprise callbacks and hooks for LiteLLM registration.
     
-    This function returns the callbacks that should be added to
+    This function returns the callbacks and hooks that should be added to
     litellm.callbacks or litellm.success_callback.
     
     Returns:
-        List of callback instances.
+        List of callback and hook instances.
     
     Example:
         ```python
         import litellm
         from litellm_custom_enterprise.integration import get_custom_enterprise_callbacks
         
-        # Add enterprise callbacks to LiteLLM
+        # Add enterprise callbacks and hooks to LiteLLM
         for callback in get_custom_enterprise_callbacks():
             litellm.callbacks.append(callback)
         ```
     """
     callbacks = []
+    
+    # Add enterprise hooks
+    if _enterprise_hooks:
+        callbacks.append(_enterprise_hooks)
+    
+    # Add cost tracker callback
     if _cost_tracker_callback:
         callbacks.append(_cost_tracker_callback)
+    
     return callbacks
 
 
@@ -406,9 +480,35 @@ def get_custom_enterprise_routers():
     """
     Get all custom enterprise routers for registration in proxy_server.py.
     
+    .. deprecated::
+        This function is deprecated. Import the aggregated router directly instead:
+        
+        ```python
+        # Old pattern (deprecated):
+        from litellm_custom_enterprise.integration import get_custom_enterprise_routers
+        routers = get_custom_enterprise_routers()
+        for name, router in routers.items():
+            app.include_router(router)
+        
+        # New pattern (recommended):
+        from litellm_custom_enterprise.proxy import router
+        app.include_router(router)
+        ```
+    
     Returns:
         Dictionary of router name to router instance.
+    
+    Requirements: 8.5 (backward compatibility)
     """
+    import warnings
+    warnings.warn(
+        "get_custom_enterprise_routers() is deprecated. "
+        "Import the aggregated router directly from litellm_custom_enterprise.proxy instead: "
+        "from litellm_custom_enterprise.proxy import router",
+        DeprecationWarning,
+        stacklevel=2
+    )
+    
     routers = {}
     
     try:
@@ -460,3 +560,51 @@ def get_custom_enterprise_routers():
         pass
     
     return routers
+
+
+def get_custom_enterprise_router():
+    """
+    Get the single aggregated custom enterprise router.
+    
+    This is the recommended way to get the enterprise router for registration
+    in proxy_server.py. It returns a single router that includes all feature
+    routers.
+    
+    Returns:
+        The aggregated APIRouter instance.
+    
+    Example:
+        ```python
+        from litellm_custom_enterprise.integration import get_custom_enterprise_router
+        
+        # In proxy_server.py:
+        app.include_router(get_custom_enterprise_router())
+        ```
+    
+    Requirements: 8.4, 8.5
+    """
+    from litellm_custom_enterprise.proxy import router
+    return router
+
+
+def get_custom_enterprise_proxy_config() -> Optional["CustomEnterpriseProxyConfig"]:
+    """
+    Get the global CustomEnterpriseProxyConfig instance.
+    
+    Returns the config instance that was set up during setup_custom_enterprise()
+    when using the new config pattern.
+    
+    Returns:
+        CustomEnterpriseProxyConfig instance or None if not initialized.
+        
+    Example:
+        ```python
+        from litellm_custom_enterprise.integration import get_custom_enterprise_proxy_config
+        
+        config = get_custom_enterprise_proxy_config()
+        if config and config.multi_tenant_enabled:
+            # Multi-tenant features are enabled
+            pass
+        ```
+    """
+    return _custom_enterprise_proxy_config

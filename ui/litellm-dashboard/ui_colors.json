@@ -1,9 +1,9 @@
 {
   "brand": {
-    "DEFAULT": "#6366f1",
-    "muted": "#8688ef",
-    "subtle": "#8e91eb",
-    "emphasis": "#5558eb",
-    "inverted": "indigo"
+    "DEFAULT": "#871321",
+    "muted": "#a84855",
+    "subtle": "#c97d87",
+    "emphasis": "#6b0f1a",
+    "inverted": "#fef2f3"
   }
 }

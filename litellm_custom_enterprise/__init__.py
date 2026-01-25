@@ -13,8 +13,19 @@ multi-tenant enterprise features including:
 - Enhanced dashboard analytics
 
 This module integrates seamlessly with the existing LiteLLM proxy server
-architecture through middleware injection, custom callbacks, and extended
-API endpoints.
+architecture through hook injection (CustomLogger-based), custom callbacks,
+and extended API endpoints.
+
+Configuration Pattern:
+    The recommended pattern follows the original EnterpriseProxyConfig:
+    
+    ```python
+    from litellm_custom_enterprise.proxy import CustomEnterpriseProxyConfig
+    
+    # In proxy_server.py during startup:
+    custom_enterprise_proxy_config = CustomEnterpriseProxyConfig()
+    await custom_enterprise_proxy_config.load_custom_enterprise_config(general_settings)
+    ```
 
 All custom endpoints are prefixed with /custom to distinguish them from
 the standard LiteLLM and BerriAI enterprise endpoints.
@@ -22,17 +33,28 @@ the standard LiteLLM and BerriAI enterprise endpoints.
 
 from litellm_custom_enterprise._version import __version__
 from litellm_custom_enterprise.integration import (
-    CustomEnterpriseConfig,
+    CustomEnterpriseConfig,  # Legacy, deprecated
     setup_custom_enterprise,
     get_custom_enterprise_routers,
 )
+from litellm_custom_enterprise.callbacks import CustomCallbackControls
+
+# Import new config pattern
+try:
+    from litellm_custom_enterprise.proxy.proxy_config import CustomEnterpriseProxyConfig
+except ImportError:
+    CustomEnterpriseProxyConfig = None  # type: ignore
 
 __all__ = [
     "__version__",
-    # Integration exports
+    # Integration exports (new pattern)
+    "CustomEnterpriseProxyConfig",
+    # Integration exports (legacy pattern)
     "CustomEnterpriseConfig",
     "setup_custom_enterprise",
     "get_custom_enterprise_routers",
+    # Callback controls exports
+    "CustomCallbackControls",
     # Multi-tenant exports
     "multi_tenant",
     # Auth exports
@@ -53,4 +75,8 @@ __all__ = [
     "db",
     # Common utilities exports
     "common",
+    # Callbacks exports
+    "callbacks",
+    # Proxy exports
+    "proxy",
 ]

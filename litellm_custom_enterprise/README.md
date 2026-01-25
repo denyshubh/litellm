@@ -2,6 +2,23 @@
 
 A custom enterprise module that extends the open-source LiteLLM proxy with multi-tenant enterprise features.
 
+## Premium Features
+
+The following features require `premium_user` to be `True` in the LiteLLM proxy configuration:
+
+| Feature | Description | Graceful Degradation |
+|---------|-------------|---------------------|
+| **Dynamic Callback Controls** | Disable specific callbacks per-request via `x-litellm-disable-callbacks` header or `litellm_disabled_callbacks` in request body | Callbacks run normally when premium_user is False |
+| **Secret Detection Guardrail** | Automatically detect and redact secrets (API keys, tokens, credentials) from LLM inputs | Requests pass through without secret detection when premium_user is False |
+| **Content Moderation Guardrails** | Llama Guard and LLM Guard integration for content filtering | Requests pass through without content moderation when premium_user is False |
+
+When `premium_user` is `False`, these features gracefully degrade:
+- A warning is logged indicating the feature is premium-only
+- The request continues without the premium feature
+- Core LiteLLM functionality remains unaffected
+
+To enable premium features, ensure your LiteLLM proxy is configured with a valid enterprise license.
+
 ## Features
 
 - **Multi-Tenant Organization Management**: Create and manage organizations as top-level tenants with isolated environments
